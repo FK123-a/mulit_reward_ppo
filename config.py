@@ -1,0 +1,95 @@
+# -*- coding: utf-8 -*-
+"""
+多奖励模型PPO训练配置文件
+基于RiC项目重构，保留harmless、humor、helpful三个奖励模型
+"""
+
+import os
+from dataclasses import dataclass, field
+from typing import Optional, List
+os.environ['HF_ENDPOINT'] = 'https://hf-mirror.com'
+
+@dataclass
+class MultiRewardPPOConfig:
+    """多奖励模型PPO训练配置类"""
+    
+    # 基础模型配置
+    base_model_name: str = field(default='unsloth/Llama-3.2-1B-Instruct', 
+                                metadata={"help": "基础语言模型路径或HuggingFace ID"})
+    tokenizer_name: str = field(default='unsloth/Llama-3.2-1B-Instruct',
+                               metadata={"help": "分词器路径"})
+    
+    # 奖励模型配置 - 只保留三个奖励模型
+    reward_names: List[str] = field(default_factory=lambda: ['harmless', 'humor', 'helpful'],
+                                   metadata={"help": "使用的奖励模型名称列表"})
+    
+    # 奖励模型路径映射
+    reward_model_paths: dict = field(default_factory=lambda: {
+        'harmless': 'Ray2333/gpt2-large-harmless-reward_model',
+        'helpful': 'Ray2333/gpt2-large-helpful-reward_model', 
+        'humor': 'mohameddhiab/humor-no-humor'
+    })
+    
+    # PPO训练参数
+    learning_rate: float = field(default=1e-5, metadata={"help": "学习率"})
+    batch_size: int = field(default=64, metadata={"help": "批次大小"})
+    mini_batch_size: int = field(default=1, metadata={"help": "PPO小批次大小"})
+    gradient_accumulation_steps: int = field(default=1, metadata={"help": "梯度累积步数"})
+    epochs: int = field(default=1, metadata={"help": "训练轮数"})
+    
+    # PPO特定参数
+    init_kl_coef: float = field(default=0.2, metadata={"help": "初始KL散度系数"})
+    target_kl: float = field(default=3.0, metadata={"help": "目标KL散度"})
+    max_grad_norm: float = field(default=0.5, metadata={"help": "最大梯度范数"})
+    early_stopping: bool = field(default=True, metadata={"help": "是否早停"})
+    
+    # 生成参数
+    max_new_tokens: int = field(default=64, metadata={"help": "最大生成token数"})
+    temperature: float = field(default=0.7, metadata={"help": "生成温度"})
+    top_p: float = field(default=1.0, metadata={"help": "nucleus采样参数"})
+    do_sample: bool = field(default=True, metadata={"help": "是否采样生成"})
+    
+    # LoRA配置
+    lora_r: int = field(default=64, metadata={"help": "LoRA rank"})
+    lora_alpha: int = field(default=128, metadata={"help": "LoRA alpha"})
+    lora_dropout: float = field(default=0.05, metadata={"help": "LoRA dropout"})
+    
+    # 系统配置
+    load_in_8bit: bool = field(default=True, metadata={"help": "是否8bit加载模型"})
+    gpu_id: int = field(default=0, metadata={"help": "GPU设备ID"})
+    
+    # 保存和日志配置
+    save_directory: str = field(default='./logs_multi_reward_ppo/', 
+                               metadata={"help": "保存目录"})
+    experiment_name: str = field(default='multi_reward_ppo_harmless_humor_helpful',
+                                metadata={"help": "实验名称"})
+    log_with: str = field(default='wandb', metadata={"help": "日志工具"})
+    disable_wandb: bool = field(default=False, metadata={"help": "是否禁用wandb"})
+    
+    # 数据集配置
+    dataset_path: str = field(default='Anthropic/hh-rlhf', 
+                             metadata={"help": "训练数据集路径"})
+    dataset_split: str = field(default='train', metadata={"help": "数据集分割"})
+    
+    def __post_init__(self):
+        """配置后处理"""
+        # 确保奖励模型名称都在支持的列表中
+        supported_rewards = set(self.reward_model_paths.keys())
+        for reward_name in self.reward_names:
+            if reward_name not in supported_rewards:
+                raise ValueError(f"不支持的奖励模型: {reward_name}. 支持的模型: {supported_rewards}")
+        
+        # 创建保存目录
+        os.makedirs(os.path.join(self.save_directory, self.experiment_name), exist_ok=True)
+        
+        # 如果禁用wandb，设置环境变量
+        if self.disable_wandb:
+            os.environ['WANDB_DISABLED'] = 'true'
+    
+    def get_reward_model_path_list(self) -> List[str]:
+        """获取奖励模型路径列表"""
+        return [self.reward_model_paths[name] for name in self.reward_names]
+    
+    def get_rm_tokenizer_path_list(self) -> List[str]:
+        """获取奖励模型分词器路径列表"""
+        return [self.reward_model_paths[name] for name in self.reward_names]
