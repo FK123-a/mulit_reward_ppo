@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # 多奖励模型PPO训练系统
 
 基于RiC项目重构的多奖励模型PPO训练系统，支持使用harmless、humor和helpful三个奖励模型对同一策略模型进行PPO训练，得到不同的策略模型。
@@ -259,3 +260,6 @@ python train.py --mode single --reward_name harmless \
 ## 许可证
 
 本项目基于MIT许可证开源。
+=======
+# mulit_reward_ppo
+>>>>>>> d609db65fd360ddf58646764261fa5ce39d0475a
