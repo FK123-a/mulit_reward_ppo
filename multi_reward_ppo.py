@@ -49,12 +49,28 @@ class MultiRewardPPOTrainer:
         Args:
             config: 训练配置
         """
+        # 调试输出：验证接收到的配置
+        print(f"\n=== MultiRewardPPOTrainer初始化 ===")
+        print(f"接收到的配置:")
+        print(f"  - experiment_name: {config.experiment_name}")
+        print(f"  - reward_names: {config.reward_names}")
+        print(f"  - save_directory: {config.save_directory}")
+        print(f"  - base_model_name: {config.base_model_name}")
+        
         self.config = config
+        
+        # 再次验证存储后的配置
+        print(f"存储后的配置:")
+        print(f"  - self.config.experiment_name: {self.config.experiment_name}")
+        print(f"  - self.config.reward_names: {self.config.reward_names}")
+        print(f"  - self.config.save_directory: {self.config.save_directory}")
+        
         self.accelerator = Accelerator()
         self.process_id = self.accelerator.local_process_index
         self.gpu_id = self.process_id
         
         print(f'进程ID: {self.process_id}, GPU ID: {self.gpu_id}')
+        print(f"=== 初始化配置验证完成 ===")
         
         # 设置随机种子
         set_seed(8888)
@@ -495,8 +511,17 @@ class MultiRewardPPOTrainer:
     
     def _save_checkpoint(self, epoch: int, batch_idx: int, final: bool = False):
         """保存模型检查点"""
+        # 调试输出：打印当前配置信息
+        print(f"\n=== 保存checkpoint调试信息 ===")
+        print(f"参数: epoch={epoch}, batch_idx={batch_idx}, final={final}")
+        print(f"当前配置:")
+        print(f"  - experiment_name: {self.config.experiment_name}")
+        print(f"  - reward_names: {self.config.reward_names}")
+        print(f"  - save_directory: {self.config.save_directory}")
+        
         # 获取奖励模型名称字符串
         reward_names_str = '-'.join(self.config.reward_names)
+        print(f"生成的reward_names_str: {reward_names_str}")
         
         if final:
             save_path = os.path.join(
@@ -511,13 +536,17 @@ class MultiRewardPPOTrainer:
                 f'checkpoint_epoch_{epoch}_batch_{batch_idx}_rewards_{reward_names_str}'
             )
         
+        print(f"生成的保存路径: {save_path}")
+        
         # 创建保存目录
         os.makedirs(save_path, exist_ok=True)
+        print(f"创建目录: {save_path}")
         
         # 保存模型和分词器
         self.model.save_pretrained(save_path)
         self.tokenizer.save_pretrained(save_path)
-        print(f"模型已保存到: {save_path}")
+        print(f"✓ 模型已保存到: {save_path}")
+        print(f"=== checkpoint保存完成 ===")
 
 def main():
     """主函数"""

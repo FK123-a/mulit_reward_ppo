@@ -1,18 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-多奖励模型PPO训练启动脚本
-提供简化的训练接口和不同的训练模式
+多奖励模型PPO训练脚本
+支持单个奖励模型训练和多奖励模型联合训练
 """
 
-import argparse
 import os
 import sys
-from typing import List, Optional
-
-# 添加当前目录到Python路径
-sys.path.append(os.path.dirname(os.path.abspath(__file__)))
-
+import argparse
+import torch
+from typing import List
 from config import MultiRewardPPOConfig
 from multi_reward_ppo import MultiRewardPPOTrainer
 from utils import clean_gpu_memory
@@ -55,7 +52,8 @@ def train_single_reward_models(base_model: str,
                               save_dir: str,
                               dataset: str = 'Anthropic/hh-rlhf',
                               epochs: int = 1,
-                              batch_size: int = 32):
+                              batch_size: int = 64,
+                              reward_models: List[str] = None):
     """
     分别使用单个奖励模型训练策略模型
     
@@ -65,8 +63,10 @@ def train_single_reward_models(base_model: str,
         dataset: 数据集路径
         epochs: 训练轮数
         batch_size: 批次大小
+        reward_models: 要训练的奖励模型列表，如果为None则训练所有模型
     """
-    reward_models = ['harmless', 'humor', 'helpful']
+    if reward_models is None:
+        reward_models = ['harmless', 'humor', 'helpful']
     
     print("=== 开始单奖励模型训练 ===")
     print(f"将分别使用 {reward_models} 训练策略模型")
@@ -103,7 +103,7 @@ def train_multi_reward_model(base_model: str,
                             reward_models: List[str] = None,
                             dataset: str = 'Anthropic/hh-rlhf',
                             epochs: int = 1,
-                            batch_size: int = 32):
+                            batch_size: int = 64):
     """
     使用多个奖励模型联合训练策略模型
     
@@ -153,7 +153,7 @@ def main():
     
     # 模型参数
     parser.add_argument('--base_model', type=str, 
-                       default='unsloth/Llama-3.2-1B-Instruct',
+                       default='Qwen/Qwen3-0.6B',
                        help='基础模型路径')
     parser.add_argument('--reward_models', type=str, nargs='+',
                        default=['harmless', 'humor', 'helpful'],
@@ -162,7 +162,7 @@ def main():
     # 训练参数
     parser.add_argument('--learning_rate', type=float, default=1e-5, help='学习率')
     parser.add_argument('--batch_size', type=int, default=64, help='批次大小')
-    parser.add_argument('--mini_batch_size', type=int, default=1, help='PPO小批次大小')
+    parser.add_argument('--mini_batch_size', type=int, default=4, help='PPO小批次大小')
     parser.add_argument('--epochs', type=int, default=1, help='训练轮数')
     parser.add_argument('--max_new_tokens', type=int, default=128, help='最大生成token数')
     
@@ -193,7 +193,8 @@ def main():
                 save_dir=args.save_dir,
                 dataset=args.dataset,
                 epochs=args.epochs,
-                batch_size=args.batch_size
+                batch_size=args.batch_size,
+                reward_models=args.reward_models
             )
         
         elif args.mode == 'multi':
